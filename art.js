@@ -3,35 +3,7 @@ const Art = {
   star: on => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 6.6 7 .8-5.200 4.900 1.400 7.100L12 17.900 5.800 21.400l1.400-7.100L2 9.400l7-.8z" fill="${on ? '#f2b632' : '#e4d6b3'}"/></svg>`,
   heart: on => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21C4 15 2 11 2 7.500A5 5 0 0 1 12 6a5 5 0 0 1 10 1.500C22 11 20 15 12 21z" fill="${on ? '#d63c25' : '#e4d6b3'}"/></svg>`,
   arrow: back => `<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="${back ? 'M15 4l-8 8 8 8' : 'M9 4l8 8-8 8'}" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
-  tiger: (mood = 'smile') => `<svg class="tiger" viewBox="0 0 240 250" aria-hidden="true">
-    <path d="M196 214c34 4 44-22 32-46-8-16 2-28 10-24" fill="none" stroke="#c96a12" stroke-width="17" stroke-linecap="round"/>
-    <path d="M52 246c-12-72 18-112 68-112s80 40 68 112z" fill="#f29a2e"/>
-    <path d="M150 140c30 14 46 50 38 106h-30c8-40 6-76-8-106z" fill="#d97f18"/>
-    <path d="M86 246c-6-50 8-82 34-82s40 32 34 82z" fill="#fff3d6"/>
-    <path d="M58 190l24 6M55 212l24 4M182 190l-24 6M185 212l-24 4" stroke="#2b1a12" stroke-width="7" stroke-linecap="round"/>
-    <ellipse cx="88" cy="240" rx="25" ry="12" fill="#ffb04a"/><ellipse cx="152" cy="240" rx="25" ry="12" fill="#ffb04a"/>
-    <circle cx="58" cy="44" r="23" fill="#f29a2e"/><circle cx="182" cy="44" r="23" fill="#d97f18"/>
-    <circle cx="58" cy="46" r="11" fill="#7a3414"/><circle cx="182" cy="46" r="11" fill="#7a3414"/>
-    <path d="M120 22c58 0 86 34 86 74s-36 70-86 70-86-30-86-70 28-74 86-74z" fill="#f9a63a"/>
-    <path d="M168 36c26 12 38 34 38 60 0 40-36 70-86 70 44-10 70-60 48-130z" fill="#e78c20"/>
-    <path d="M120 28v26M100 32l5 20M140 32l-5 20M38 92l24 6M40 116l24-1M202 92l-24 6M200 116l-24-1" stroke="#2b1a12" stroke-width="8" stroke-linecap="round"/>
-    <ellipse cx="102" cy="126" rx="27" ry="21" fill="#fff3d6"/><ellipse cx="138" cy="126" rx="27" ry="21" fill="#fff3d6"/>
-    <circle cx="86" cy="86" r="18" fill="#fff"/><circle cx="154" cy="86" r="18" fill="#fff"/>
-    <circle cx="90" cy="88" r="10" fill="#2b1a12"/><circle cx="150" cy="88" r="10" fill="#2b1a12"/>
-    <circle cx="93" cy="84" r="3.500" fill="#fff"/><circle cx="153" cy="84" r="3.500" fill="#fff"/>
-    <path d="M108 106h24l-12 13z" fill="#d63c25"/>
-    ${mood === 'sad' ? '<path d="M100 144q20-16 40 0" fill="none" stroke="#2b1a12" stroke-width="6" stroke-linecap="round"/>'
-      : '<path d="M96 128q24 30 48 0z" fill="#8f2415"/><path d="M96 128q24 30 48 0" fill="none" stroke="#2b1a12" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>'}
-  </svg>`,
-  goblin: (down) => `<svg viewBox="0 0 260 250" aria-hidden="true">
-    <ellipse cx="130" cy="236" rx="96" ry="12" fill="#e0d0a8"/>
-    <path d="M92 66C78 40 82 18 96 6c4 24 14 36 30 46zM168 66c14-26 10-48-4-60-4 24-14 36-30 46z" fill="#f2b632"/>
-    <path d="M130 44c60 0 88 44 86 96-1 30 14 44 10 66-5 26-32 14-42 26-12 12-30 2-54 2s-42 10-54-2c-10-12-37 0-42-26-4-22 11-36 10-66-2-52 26-96 86-96z" fill="#35304a"/>
-    <path d="M172 54c32 18 45 50 44 86-1 30 14 44 10 66-5 26-32 14-42 26-6 6-14 6-24 4 34-50 42-110 12-182z" fill="#252136"/>
-    <path d="M70 92q20-26 44-24" fill="none" stroke="#5d5680" stroke-width="8" stroke-linecap="round"/>
-    ${down ? '<path d="M78 104l28 24M106 104l-28 24M154 104l28 24M182 104l-28 24" stroke="#fff" stroke-width="9" stroke-linecap="round"/><path d="M98 180q32-26 64 0" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round"/>'
-      : '<circle cx="94" cy="116" r="25" fill="#fff"/><circle cx="166" cy="116" r="25" fill="#fff"/><circle cx="100" cy="120" r="12" fill="#d63c25"/><circle cx="160" cy="120" r="12" fill="#d63c25"/><path d="M66 82l44 14M194 82l-44 14" stroke="#141020" stroke-width="10" stroke-linecap="round"/><path d="M82 160q48 48 96 0z" fill="#d63c25"/><path d="M96 162l9 16 9-14zM146 164l9 14 9-16z" fill="#fff"/>'}
-  </svg>`,
+  coin: '<svg class="coin" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#c98a12"/><circle cx="12" cy="11" r="10" fill="#ffcf3a"/><path d="M12 5l1.900 4.200 4.600.500-3.400 3 1 4.500-4.100-2.300-4.100 2.300 1-4.500-3.400-3 4.600-.500z" fill="#c98a12"/></svg>',
   /* 획으로 글자를 그립니다 */
   glyph: (c, color = '#1f1a17') => `<svg class="g" viewBox="0 0 1024 1024" role="img" aria-label="${c}"><g transform="translate(0,900) scale(1,-1)" fill="${color}">${STROKES[c].s.map(d => `<path d="${d}"/>`).join('')}</g></svg>`,
 
