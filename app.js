@@ -1,10 +1,13 @@
 const KEY = 'hanja-peak-1', app = document.getElementById('app'), ALL = STAGES.flatMap(s => [...s.chars]);
 const day = (d = new Date()) => Math.floor((d.getTime() - d.getTimezoneOffset() * 6e4) / 864e5);
-const fresh = () => ({ c: {}, won: {}, days: {}, exam: {}, voice: true, sound: true, bgm: true, grade: '준5급' });
+const fresh = () => ({ c: {}, won: {}, days: {}, exam: {}, voice: true, sound: true, bgm: true, grade: '5급' });
 let S = fresh();
 try { S = Object.assign(S, JSON.parse(localStorage.getItem(KEY)) || {}); } catch {}
 /* 봉우리 구성이 바뀌어도 정복 표시를 잇습니다: 속한 글자가 모두 예전에 정복한 봉우리에 있었으면 정복입니다 */
 const beat = new Set(Object.keys(S.won).join('')); for (const s of STAGES) if ([...s.chars].every(c => beat.has(c))) S.won[s.chars] = 1;
+/* 틀린 글자 모음. w는 앞으로 몇 번 더 맞히면 졸업하는지입니다. 새 글자를 배우는 사이, 놀이, 전투, 상자에 먼저 나옵니다 */
+const AGAIN = 3; if (!S.w) { S.w = {}; for (const c in S.c) if (S.c[c].x > 0 && S.c[c].b < 2) S.w[c] = AGAIN; }
+const wrongs = () => mix(Object.keys(S.w || {}).filter(known));
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
 const mix = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const $ = s => app.querySelector(s), wait = ms => new Promise(r => setTimeout(r, ms));
@@ -19,7 +22,8 @@ const known = c => !!S.c[c], stars = c => S.c[c]?.s || 0;
 /* 복습 간격(일): 맞히면 다음 칸, 틀리면 처음으로 */
 const GAP = [1, 1, 3, 7, 16, 35];
 function mark(c, right, star) { const r = S.c[c] || (S.c[c] = { s: 0, b: 0, d: 0, x: 0 });
-  if (right) { reward(r.d <= day()); if (r.d <= day()) { r.b = Math.min(5, r.b + 1); r.d = day() + GAP[r.b]; } } else { r.b = 0; r.x++; r.d = day() + 1; }
+  if (right) { delete r.p; reward(r.d <= day()); if (r.d <= day()) { r.b = Math.min(5, r.b + 1); r.d = day() + GAP[r.b]; } } else { r.b = 0; r.x++; r.d = day() + 1; }
+  S.w = S.w || {}; if (!right) S.w[c] = AGAIN; else if (S.w[c] && !--S.w[c]) delete S.w[c];
   if (star) r.s = Math.max(r.s, star); S.days[day()] = (S.days[day()] || 0) + 1; if (right) today().right++; save(); }
 const due = () => ALL.filter(c => known(c) && S.c[c].d <= day()).sort((a, b) => S.c[a].d - S.c[b].d);
 
@@ -79,18 +83,29 @@ async function learn(k, c) { if (!await need(STAGES[k].chars)) return; const cs 
       $('#hint').textContent = first ? '혼자 써 보기' : '다시 쓰기'; $('#next').hidden = false; $('#next').textContent = streak >= 2 ? '깜짝 놀이!' : cs.every(known) ? '들판으로' : '다음 글자'; };
   on('#back', () => stage(k)); on('#say', () => speak(`${h.hun}. ${h.word}`));
   on('#hint', () => { if (ended) { ended = false; $('#next').hidden = true; b.hints = 0; return go('solo'); } if (b.mode === 'watch') return go('trace'); if (b.mode === 'solo') b.hints = (b.hints || 0) + 1; b.hint(); });
-  on('#next', () => { if (streak >= 2) return surprise(k); const nx = cs.slice(at + 1).concat(cs).find(x => !known(x)); nx ? learn(k, nx) : stage(k); });
+  on('#next', async () => { if (streak >= 2) return surprise(k); if (streak && !await again(k)) return; const nx = cs.slice(at + 1).concat(cs).find(x => !known(x)); nx ? learn(k, nx) : stage(k); });
   app.querySelectorAll('.steps span').forEach((e, i) => e.onclick = () => { if (!known(c) && i === 2) return; ended = false; $('#next').hidden = true; b.hints = 0; go(['watch', 'trace', 'solo'][i]); });
   speak(h.hun); go(known(c) ? 'solo' : 'watch'); }
 
 /* 시험에는 앞 급수 글자도 나옵니다. 이미 아는 글자는 여기서 확인하고, 모르는 글자는 모험에서 배웁니다 */
 const lower = () => { const gi = GRADES.findIndex(g => g.id === S.grade), ck = S.ck || {}; return gi > 0 ? upto(gi - 1).filter(c => !known(c) && !ck[c]) : []; };
 function nextStage() { const gi = GRADES.findIndex(g => g.id === S.grade), open = STAGES.map((s, k) => ({ ...s, k })).filter(s => GI[[...s.chars][0]] <= gi && [...s.chars].some(c => !known(c))); return (lower().length ? open.find(s => s.grade === S.grade) : null) || open[0]; }
+/* 합격한 급수의 글자를 한꺼번에 아는 글자로 넘깁니다. 정말 기억하는지는 4주에 나누어 복습에서 확인합니다. p는 아직 확인 전이라는 표시입니다 */
+function passAll() { const L = mix(lower()); L.forEach((c, i) => { S.c[c] = { s: 1, b: 3, d: day() + 1 + Math.floor(i * 28 / L.length), x: 0, p: 1 }; }); save(); return L.length; }
+async function askLower() { const n = lower().length; if (!n) return; const a = await ask(`<h2>${S.grade} 시험에는 앞 급수 글자도 나와요</h2><p>앞 급수에 합격했다면 ${n}글자를 한 번에 넘길 수 있어요. 넘긴 글자는 앞으로 4주 동안 하루 몇 글자씩 복습에 섞여 나와요.</p>`, ['합격했어요, 모두 넘기기', '20글자씩 확인하기', '나중에']);
+  if (a === 0) { const k = passAll(); home(); toast(`${k}글자를 아는 글자로 넘겼어요!`); } else if (a === 1) check(); }
 async function check() { const all = lower(), list = all.slice(0, 20), pool = upto(GI[all[0]] + 1); if (!await need(pool)) return; let yes = 0, n = 0; Sound.music('village'); S.ck = S.ck || {};
   view(`<div class="pad"><div class="play"><div class="bar"><button class="plain" id="back">그만하기</button><h2>앞 급수 글자 확인</h2><div class="sp"></div><span id="n"></span></div><div class="quiz solo"><div class="ask"></div></div></div></div>`); on('#back', home); const box = $('.ask');
   for (const c of list) { $('#n').textContent = `${++n} / ${list.length}`; const q = question(c, 'hun', pool); box.innerHTML = askHtml(q) + '<button class="plain" id="dk">아직 몰라요</button>'; const ok = await new Promise(r => { $('#dk').onclick = () => r(false); box.querySelectorAll('.opts button').forEach((b, i) => b.onclick = () => { box.querySelectorAll('.opts button').forEach((x, j) => { if (q.o[j].ok) x.className = 'ok'; }); if (!q.o[i].ok) b.className = 'no'; r(q.o[i].ok); }); }); if (!box.isConnected) return;
     S.ck[c] = 1; if (ok) { yes++; S.c[c] = { s: 1, b: 2, d: day() + 1 + n % 5, x: 0 }; earn(3, 1); sfx.ok(); } else sfx.no(); save(); await wait(ok ? 450 : 1300); if (!box.isConnected) return; }
   const left = lower().length; sfx.win(); view(`<div class="pad"><div class="center">${heroPic()}<h2>${list.length}글자 가운데 ${yes}글자를 알아요!</h2><p>${yes < list.length ? '모르는 글자는 모험에서 차례로 배워요.' : '모두 알고 있네요!'}<br>아는 글자도 잊지 않게 며칠 뒤에 다시 나와요.</p><div class="row"><button class="plain" id="a">마을로</button>${left ? `<button class="big" id="b">남은 ${left}글자 확인하기</button>` : ''}</div></div></div>`); on('#a', home); on('#b', check); }
+
+/* 새 글자를 하나 배울 때마다 예전에 틀린 글자를 둘까지 다시 묻습니다. 끝까지 하면 true */
+let asked = [];
+async function again(k) { const L = wrongs().sort((a, b) => asked.indexOf(a) - asked.indexOf(b)).slice(0, 2); if (!L.length) return true; if (!await need([...L, ...STAGES[k].chars])) return false; asked = asked.filter(c => !L.includes(c)).concat(L);
+  view(`<div class="pad"><div class="play"><div class="bar"><button class="plain" id="back">들판으로</button><h2>다시 만난 글자</h2><div class="sp"></div><span id="n"></span></div><div class="quiz solo"><div class="ask"></div></div></div></div>`); on('#back', () => stage(k)); const box = $('.ask'), pool = L.concat([...STAGES[k].chars]); let i = 0;
+  for (const c of L) { $('#n').textContent = `${++i} / ${L.length}`; const ok = await choose(box, question(c, mix(['hun', 'char', 'read'])[0], pool)); if (!box.isConnected) return false; mark(c, ok); toast(!ok ? `‘${HANJA[c].hun}’, 조금 뒤에 다시 만나자!` : S.w[c] ? `정답! ${S.w[c]}번 더 맞히면 졸업이야.` : `‘${HANJA[c].hun}’ 졸업! 이제 완전히 내 글자야.`); }
+  return true; }
 
 /* 문제 만들기. type: hun(한자 보고 훈음), char(훈음 보고 한자), read(낱말 읽기), mean(낱말 뜻) */
 function question(c, type, pool) { const h = HANJA[c], uniq = (f, not) => { const seen = new Set([not]), out = []; for (const x of mix(pool).concat(mix(upto(Math.max(3, GI[c]))))) { const v = f(x); if (!seen.has(v) && x !== c) { seen.add(v); out.push(x); if (out.length === 3) break; } } return out; };
@@ -113,7 +128,7 @@ async function review(list, title = '오늘의 복습') { if (!await need(ALL.fi
   for (const c of list) { $('#n').textContent = `${++i} / ${list.length}`; const ok = i % 2 ? await write(box, c) : await choose(box, question(c, mix(['hun', 'char', 'read'])[0], ALL.filter(known))); if (!box.isConnected) return; if (board) { board.stop(); board = null; } if (!ok) miss.push(c); mark(c, ok); }
   earn(10, 10);   sfx.win(); view(`<div class="pad"><div class="center">${heroPic()}<h2>복습 끝!</h2><p>${list.length}글자 가운데 ${list.length - miss.length}글자를 바로 기억했어요.</p>${missList(miss)}<button class="big" id="b">마을로</button></div></div>`); on('#b', home); }
 
-function examIntro() { Sound.music(null); const g = GRADES.find(x => x.id === S.grade), pass = Math.ceil(g.q * .7); view(`<div class="pad"><div class="center">${heroPic()}<h2>${g.id} 모의시험</h2><p>${g.q}문항, 40분이에요. ${pass}문항을 맞히면 합격!</p><p style="color:var(--soft);max-width:520px">문항 수, 시간, 합격선은 대한검정회 ${g.id}과 같아요. 문제는 이 게임에서 만든 것이라 실제 시험과 달라요.</p>${S.exam[g.id] ? `<p>가장 잘한 점수 ${S.exam[g.id]}점</p>` : ''}<div class="row"><button class="plain" id="a">마을로</button><button class="big" id="b">시작</button></div>${lower().length ? `<p>앞 급수 글자 가운데 아직 확인하지 않은 글자가 ${lower().length}개 있어요.</p><button class="plain" id="ck">앞 급수 글자 확인하기</button>` : ''}</div></div>`); on('#a', home); on('#b', exam); on('#ck', check); }
+function examIntro() { Sound.music(null); const g = GRADES.find(x => x.id === S.grade), pass = Math.ceil(g.q * .7); view(`<div class="pad"><div class="center">${heroPic()}<h2>${g.id} 모의시험</h2><p>${g.q}문항, 40분이에요. ${pass}문항을 맞히면 합격!</p><p style="color:var(--soft);max-width:520px">문항 수, 시간, 합격선은 대한검정회 ${g.id}과 같아요. 문제는 이 게임에서 만든 것이라 실제 시험과 달라요.</p>${S.exam[g.id] ? `<p>가장 잘한 점수 ${S.exam[g.id]}점</p>` : ''}<div class="row"><button class="plain" id="a">마을로</button><button class="big" id="b">시작</button></div>${lower().length ? `<p>앞 급수 글자 가운데 아직 확인하지 않은 글자가 ${lower().length}개 있어요.</p><button class="plain" id="ck">앞 급수 글자 정리하기</button>` : ''}</div></div>`); on('#a', home); on('#b', exam); on('#ck', askLower); }
 async function exam() { const g = GRADES.find(x => x.id === S.grade), gi = GRADES.indexOf(g), all = upto(gi), N = g.q, pass = Math.ceil(N * .7); if (!await need(all)) return; const cs = mix(all.concat(all.length < N ? all : [])).slice(0, N), T = ['hun', 'char', 'read', 'mean', 'hun'], Q = cs.map((c, i) => question(c, T[i % 5], all)), A = Array(N).fill(-1); let i = 0; const end = Date.now() + 40 * 6e4;
   view(`<div class="pad"><div class="play"><div class="bar"><button class="plain" id="back">그만하기</button><h2 id="n"></h2><div class="sp"></div><span id="t"></span></div><div class="quiz solo"><div><div class="ask"></div><div class="row"><button class="plain" id="p">이전</button><button class="big" id="x">다음</button></div></div></div></div></div>`);
   const box = $('.ask');
@@ -134,5 +149,5 @@ async function parents() { if (!await need(ALL.filter(c => S.c[c]?.x > 1))) retu
     <h3>기록</h3><p>기록은 이 기기에만 저장되고 밖으로 보내지 않습니다. 홈 화면의 앱이나 사이트 데이터를 지우면 기록도 사라집니다.</p><button class="plain" id="z">기록 모두 지우기</button>
     <h3>만든 재료</h3><p>글자의 획 모양과 순서는 <a href="https://github.com/parsimonhi/animCJK">AnimCJK</a>에서 필요한 글자를 골라 형식을 바꾼 것으로, <a href="ARPHICPL.TXT">Arphic Public License</a>를 따릅니다. 획 데이터는 이 게임의 strokes 파일들에 그대로 공개되어 있습니다. 글꼴은 주아체이며 <a href="OFL.txt">SIL Open Font License</a>를 따릅니다.</p><p>마을과 들판, 캐릭터, 몬스터 그림과 음악, 효과음은 Pixel-Boy와 AAA의 <a href="https://pixel-boy.itch.io/ninja-adventure-asset-pack">Ninja Adventure Asset Pack</a>(<a href="CC0.txt">CC0</a>)에서 골랐습니다. 모자 그림과 옷 색은 이 게임에서 새로 만들었습니다.</p><p>대한검정회와 관계없이 만든 연습용 게임입니다.</p></div></div>`);
   on('#back', home); $('#v').onchange = e => { S.voice = e.target.checked; save(); }; $('#s').onchange = e => { S.sound = Sound.fx = e.target.checked; save(); }; $('#m').onchange = e => { S.bgm = Sound.bgm = e.target.checked; save(); Sound.music('village'); };
-  on('#z', () => { const b = $('#z'); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = '정말 지울까요? 한 번 더 누르면 지워요'; return; } S = fresh(); start(); save(); home(); }); }
+  on('#z', () => { const b = $('#z'); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = '정말 지울까요? 한 번 더 누르면 지워요'; return; } S = fresh(); S.w = {}; start(); save(); home(); }); }
 

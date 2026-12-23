@@ -7,10 +7,10 @@ const GAMES = {
   mole: { name: '두더지 잡기', how: '이번에는 반대! 위에 나온 한자를 보고, 알맞은 뜻을 든 두더지를 톡 쳐요.', color: '#7a4a9c', go: mole },
   maze: { name: '어둠의 동굴', how: '깜깜한 동굴을 걸어 다니며 알맞은 한자 불빛을 찾아요. 유령과 부딪히면 깜짝 놀라 별이 줄어요.', color: '#35304a', go: maze }
 };
-const GAME_IDS = Object.keys(GAMES), heat = c => (S.c[c].d <= day() ? 3 : 0) + (3 - stars(c)) * .5 + Math.min(3, S.c[c].x) * .4 + Math.random() * 2;
+const GAME_IDS = Object.keys(GAMES), heat = c => (S.w[c] ? 5 : 0) + (S.c[c].d <= day() ? 3 : 0) + (3 - stars(c)) * .5 + Math.min(3, S.c[c].x) * .4 + Math.random() * 2;
 /* 글자 여섯 개를 고릅니다. 새 글자는 한 번에 많아야 넷이고, 시작하기 전에 뜻을 먼저 보여 줍니다 */
-function cast(k) { const own = k == null ? upto(Math.max(0, GRADES.findIndex(g => g.id === S.grade))) : [...STAGES[k].chars], kn = own.filter(known).map(c => [heat(c), c]).sort((a, b) => b[0] - a[0]).map(x => x[1]), un = own.filter(c => !known(c)), met = S.g.met = S.g.met || {}, far = k == null ? [] : due().filter(c => !own.includes(c)).slice(0, 2);
-  /* 새 글자는 적게 나온 것부터 돌아가며 내고, 복습할 때가 된 다른 봉우리 글자도 둘까지 섞습니다 */
+function cast(k) { const own = k == null ? upto(Math.max(0, GRADES.findIndex(g => g.id === S.grade))) : [...STAGES[k].chars], kn = own.filter(known).map(c => [heat(c), c]).sort((a, b) => b[0] - a[0]).map(x => x[1]), un = own.filter(c => !known(c)), met = S.g.met = S.g.met || {}, far = k == null ? [] : [...new Set(wrongs().concat(due()))].filter(c => !own.includes(c)).slice(0, 2);
+  /* 새 글자는 적게 나온 것부터 돌아가며 내고, 틀렸거나 복습할 때가 된 다른 봉우리 글자도 둘까지 섞습니다 */
   un.sort((a, b) => (met[a] || 0) - (met[b] || 0)); const nu = Math.min(un.length, kn.length < 2 ? 4 : k == null ? Math.max(0, 6 - kn.length) : 2), L = far.concat(kn.slice(0, 6 - nu - far.length), un.slice(0, nu)); for (const c of L) if (!known(c)) met[c] = (met[c] || 0) + 1;
   const seen = new Set(); return L.filter(c => !seen.has(HANJA[c].hun) && seen.add(HANJA[c].hun)); }
 
