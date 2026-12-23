@@ -33,20 +33,27 @@ const Stroke = {
     if (best !== i && !(rev < bv)) return 'order';
     if (rev < mine * .8 && this.fits(back, meds[i], ease)) return 'reverse';
     return this.fits(user, meds[i], ease) ? 'ok' : 'no';
-  }
+  },
+  /* 글자 전체를 크기와 위치만 맞춰 겹쳐 본 거리입니다 */
+  apart(u, t) { const n = u.length, m = p => [0, 1].map(j => p.reduce((s, q) => s + q[j], 0) / n), [ax, ay] = m(u), [bx, by] = m(t); let p = 0, q = 0, d = 0;
+    for (let i = 0; i < n; i++) { const a = u[i][0] - ax, b = u[i][1] - ay; p += a * (t[i][0] - bx) + b * (t[i][1] - by); q += a * a + b * b; } const k = p / q;
+    for (let i = 0; i < n; i++) d += Math.hypot((u[i][0] - ax) * k - t[i][0] + bx, (u[i][1] - ay) * k - t[i][1] + by); return d / n; },
+  /* 획을 하나씩 보면 통과하지만 다른 글자에 더 가까우면 그 글자를 돌려줍니다 (土와 士, 天과 夫) */
+  twin(strokes, c) { const m = STROKES[c].m, flat = l => l.flatMap(s => this.resample(s, 10)), u = flat(strokes), mine = this.apart(u, flat(m)); let best = null, bd = mine * .85;
+    for (const o in STROKES) { const w = STROKES[o].m; if (o === c || w.length !== m.length || !w.every((s, i) => this.judge(s, m, i, 1.15) === 'ok')) continue; const d = this.apart(u, flat(w)); if (d < bd) { bd = d; best = o; } } return best; }
 };
 
 let penSeen = false;
 class Board {
   /* mode: watch(보기), trace(따라 쓰기), solo(혼자 쓰기) */
-  constructor(box, char, on) { this.box = box; this.on = on; this.d = STROKES[char]; this.run = 0; this.dead = false;
+  constructor(box, char, on) { this.box = box; this.on = on; this.c = char; this.d = STROKES[char]; this.run = 0; this.dead = false;
     box.innerHTML = `<svg viewBox="0 0 1024 1024"><path d="M512 0V1024M0 512H1024" stroke="#e9b9a6" stroke-width="4" stroke-dasharray="18 16"/><path d="M0 0L1024 1024M1024 0L0 1024" stroke="#f3dcd0" stroke-width="3" stroke-dasharray="14 18"/>
       <g transform="translate(0,900) scale(1,-1)"><g class="ghost" fill="#e6dcc6"></g><g class="cur" fill="#f6c9a8"></g><g class="done" fill="#1f1a17"></g><g class="show"></g><g class="dot"></g></g></svg><canvas></canvas>`;
     this.q = s => box.querySelector(s); this.cv = this.q('canvas'); this.cx = this.cv.getContext('2d');
     box.onpointerdown = e => this.down(e); box.onpointermove = e => this.move(e);
     box.onpointerup = box.onpointercancel = e => this.up(e);
   }
-  start(mode) { const run = ++this.run; this.mode = mode; this.i = 0; this.miss = 0; this.bad = 0; this.pts = null; this.wipe();
+  start(mode) { const run = ++this.run; this.mode = mode; this.i = 0; this.miss = 0; this.bad = 0; this.mine = []; this.pts = null; this.wipe();
     ['.ghost', '.cur', '.done', '.show', '.dot'].forEach(s => this.q(s).innerHTML = '');
     if (mode !== 'solo') this.q('.ghost').innerHTML = this.d.s.map(p => `<path d="${p}"/>`).join('');
     if (mode === 'watch') this.watch(run); else this.guide(); }
@@ -78,7 +85,8 @@ class Board {
   wipe() { this.cv.width = this.cv.width; }
   up(e) { if (!this.pts || e.pointerId !== this.pid) return; const pts = this.pts; this.pts = null; this.wipe(); if (e.type === 'pointercancel') return;
     const r = Stroke.judge(pts, this.d.m, this.i, this.mode === 'trace' ? 1 : 1.15); if (r === 'tiny') return;
-    if (r === 'ok') { this.ink(this.i++); this.bad = 0; this.q('.show').innerHTML = ''; this.guide(); this.on.stroke && this.on.stroke(this.i, this.d.s.length);
+    if (r === 'ok') { this.mine.push(pts); this.ink(this.i++); this.bad = 0; this.q('.show').innerHTML = ''; this.guide(); this.on.stroke && this.on.stroke(this.i, this.d.s.length);
+      if (this.i === this.d.s.length && this.mode === 'solo') { const o = Stroke.twin(this.mine, this.c); if (o) { const m = this.miss + 3, h = this.hints; this.start('solo'); this.miss = m; this.hints = h; this.box.classList.remove('shake'); void this.box.offsetWidth; this.box.classList.add('shake'); this.on.wrong && this.on.wrong('twin', o); return; } }
       if (this.i === this.d.s.length) this.on.done && this.on.done(this.miss, this.mode); }
     else { this.miss++; this.bad++; this.box.classList.remove('shake'); void this.box.offsetWidth; this.box.classList.add('shake'); this.on.wrong && this.on.wrong(r, this.i + 1); if (this.bad >= 2) this.hint(); } }
 }

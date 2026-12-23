@@ -19,8 +19,8 @@ const known = c => !!S.c[c], stars = c => S.c[c]?.s || 0;
 /* 복습 간격(일): 맞히면 다음 칸, 틀리면 처음으로 */
 const GAP = [1, 1, 3, 7, 16, 35];
 function mark(c, right, star) { const r = S.c[c] || (S.c[c] = { s: 0, b: 0, d: 0, x: 0 });
-  if (right) { reward(r.d <= day()); if (r.d <= day()) r.b = Math.min(5, r.b + 1); } else { r.b = 0; r.x++; }
-  r.d = day() + GAP[r.b]; if (star) r.s = Math.max(r.s, star); S.days[day()] = (S.days[day()] || 0) + 1; if (right) today().right++; save(); }
+  if (right) { reward(r.d <= day()); if (r.d <= day()) { r.b = Math.min(5, r.b + 1); r.d = day() + GAP[r.b]; } } else { r.b = 0; r.x++; r.d = day() + 1; }
+  if (star) r.s = Math.max(r.s, star); S.days[day()] = (S.days[day()] || 0) + 1; if (right) today().right++; save(); }
 const due = () => ALL.filter(c => known(c) && S.c[c].d <= day()).sort((a, b) => S.c[a].d - S.c[b].d);
 
 /* 말소리는 기기에 들어 있는 한국어 음성을 씁니다 */
@@ -49,8 +49,8 @@ function map() { Sound.music('village');
     app.querySelectorAll('.peak').forEach(b => b.onclick = () => enter(+b.dataset.i)); };
   draw(); onSize = draw;
   $('#say').textContent = D.length ? `잊기 전에 ${Math.min(12, D.length)}글자만 다시 보자!` : !got ? '노란 이름표 봉우리부터 색칠해 볼까?' : got === all ? `${g.id}까지 다 만났어! 모의시험도 해 봐.` : `${g.id}까지 ${all}글자 중에 ${got}글자를 만났어!`;
-  const r = $('#rev'); r.textContent = D.length ? `오늘의 복습 ${Math.min(12, D.length)}` : nk < 0 ? '모의시험 보기' : '이어서 배우기';
-  r.onclick = () => D.length ? review(D.slice(0, 12)) : nk < 0 ? examIntro() : learn(own[nk].k, [...own[nk].chars].find(c => !known(c)));
+  const r = $('#rev'); r.textContent = D.length ? `오늘의 복습 ${Math.min(12, D.length)}` : nk < 0 ? nextStage() ? '앞 급수 글자 배우기' : '모의시험 보기' : '이어서 배우기';
+  r.onclick = () => D.length ? review(D.slice(0, 12)) : nk < 0 ? nextStage() ? enter(nextStage().k) : examIntro() : learn(own[nk].k, [...own[nk].chars].find(c => !known(c)));
   on('#pp', () => { page--; map(); }); on('#pn', () => { page++; map(); }); on('#grade', pick); on('#exam', examIntro); on('#town', home);
 }
 function pick() { view(`<div class="pad"><div class="stage"><div class="bar"><button class="plain" id="back">지도로</button><h2>급수 고르기</h2></div><div class="cards grades">${GRADES.map((g, i) => { const mine = ALL.filter(c => GI[c] === i); return `<button class="card ${g.id === S.grade ? 'here' : ''}" data-i="${i}" ${g.ready ? '' : 'disabled'}><b>${g.id}</b><span>${g.ready ? `새 글자 ${g.fresh}자` : '준비 중'}</span>${g.ready ? `<div class="meter"><div style="width:${mine.filter(known).length / mine.length * 100}%"></div></div>` : ''}</button>`; }).join('')}</div></div></div>`);
@@ -62,7 +62,7 @@ async function cards(k) { if (!await need(STAGES[k].chars)) return; const s = ST
   on('#back', () => stage(k)); on('#go', () => learn(k, first || cs[0]));
   app.querySelectorAll('.card').forEach(b => b.onclick = () => learn(k, b.dataset.c)); }
 
-const WRONG = { order: i => `다른 획이 먼저예요. ${i}번째 획부터 써 봐요.`, reverse: () => '방향이 반대예요. 반대쪽에서 시작해요.', no: i => `${i}번째 획을 다시 써 봐요.` };
+const WRONG = { order: i => `다른 획이 먼저예요. ${i}번째 획부터 써 봐요.`, reverse: () => '방향이 반대예요. 반대쪽에서 시작해요.', no: i => `${i}번째 획을 다시 써 봐요.`, twin: o => `‘${HANJA[o].hun}’ 글자처럼 보여요. 획의 길이와 튀어나온 곳을 살펴봐요.` };
 async function learn(k, c) { if (!await need(STAGES[k].chars)) return; const cs = [...STAGES[k].chars], h = HANJA[c], at = cs.indexOf(c), N = { watch: 0, trace: 1, solo: 2 };
   view(`<div class="pad"><div class="play"><div class="bar"><button class="plain" id="back">${STAGES[k].name}</button><div class="sp"></div><span>${at + 1} / ${cs.length}</span></div><div class="work"><div class="info"><div class="hun">${h.hun}</div>${nowTag(c)}${wordRow(c)}<div class="steps"><span>보기</span><span>따라 쓰기</span><span>혼자 쓰기</span></div><p class="tip" role="status"></p><div class="row" style="padding:0;justify-content:inherit"><button class="plain" id="say">소리 듣기</button><button class="plain" id="hint">힌트</button><button class="big" id="next" hidden>다음 글자</button></div></div><div class="board"></div></div></div></div>`);
   const tip = (t, m = '') => { $('.tip').textContent = t; $('.tip').className = 'tip ' + m; };
@@ -74,7 +74,7 @@ async function learn(k, c) { if (!await need(STAGES[k].chars)) return; const cs 
     done: async (miss, m) => { if (m === 'watch') { await wait(500); if (board === b && b.mode === 'watch') go('trace'); return; }
       sfx.ok(); if (m === 'trace') { tip('잘 따라 썼어요!', 'good'); await wait(900); if (board === b) known(c) ? go('solo') : finish(1); return; }
       const hints = b.hints || 0; finish(miss + hints * 2 === 0 ? 3 : miss + hints * 2 <= 3 ? 2 : 1); } });
-  const finish = s => { ended = true; const first = !known(c); mark(c, s > 1 || first, s); if (first) streak++; today().write++; const pt = first ? 10 : 2; earn(first ? 20 : 5, pt); sfx.win(); speak(h.hun);
+  const finish = s => { ended = true; const first = !known(c); mark(c, s > 1 || first, s); if (first) { streak++; if (S.no) delete S.no[c]; } today().write++; const pt = first ? 10 : 2; earn(first ? 20 : 5, pt); sfx.win(); speak(h.hun);
       tip(['', first ? '새 한자를 배웠어요! 혼자 써 보면 별이 늘어요.' : '다 썼어요! 한 번 더 쓰면 별이 늘어요.', '참 잘했어요! 별 두 개!', '완벽해요! 별 세 개!'][s], 'good'); $('.tip').insertAdjacentHTML('beforeend', `<div class="got">${starRow(s)}<span>${Art.coin} +${pt}</span></div>`);
       $('#hint').textContent = first ? '혼자 써 보기' : '다시 쓰기'; $('#next').hidden = false; $('#next').textContent = streak >= 2 ? '깜짝 놀이!' : cs.every(known) ? '들판으로' : '다음 글자'; };
   on('#back', () => stage(k)); on('#say', () => speak(`${h.hun}. ${h.word}`));
@@ -82,6 +82,15 @@ async function learn(k, c) { if (!await need(STAGES[k].chars)) return; const cs 
   on('#next', () => { if (streak >= 2) return surprise(k); const nx = cs.slice(at + 1).concat(cs).find(x => !known(x)); nx ? learn(k, nx) : stage(k); });
   app.querySelectorAll('.steps span').forEach((e, i) => e.onclick = () => { if (!known(c) && i === 2) return; ended = false; $('#next').hidden = true; b.hints = 0; go(['watch', 'trace', 'solo'][i]); });
   speak(h.hun); go(known(c) ? 'solo' : 'watch'); }
+
+/* 시험에는 앞 급수 글자도 나옵니다. 이미 아는 글자는 여기서 확인하고, 모르는 글자는 모험에서 배웁니다 */
+const lower = () => { const gi = GRADES.findIndex(g => g.id === S.grade), ck = S.ck || {}; return gi > 0 ? upto(gi - 1).filter(c => !known(c) && !ck[c]) : []; };
+function nextStage() { const gi = GRADES.findIndex(g => g.id === S.grade), open = STAGES.map((s, k) => ({ ...s, k })).filter(s => GI[[...s.chars][0]] <= gi && [...s.chars].some(c => !known(c))); return (lower().length ? open.find(s => s.grade === S.grade) : null) || open[0]; }
+async function check() { const all = lower(), list = all.slice(0, 20), pool = upto(GI[all[0]] + 1); if (!await need(pool)) return; let yes = 0, n = 0; Sound.music('village'); S.ck = S.ck || {};
+  view(`<div class="pad"><div class="play"><div class="bar"><button class="plain" id="back">그만하기</button><h2>앞 급수 글자 확인</h2><div class="sp"></div><span id="n"></span></div><div class="quiz solo"><div class="ask"></div></div></div></div>`); on('#back', home); const box = $('.ask');
+  for (const c of list) { $('#n').textContent = `${++n} / ${list.length}`; const q = question(c, 'hun', pool); box.innerHTML = askHtml(q) + '<button class="plain" id="dk">아직 몰라요</button>'; const ok = await new Promise(r => { $('#dk').onclick = () => r(false); box.querySelectorAll('.opts button').forEach((b, i) => b.onclick = () => { box.querySelectorAll('.opts button').forEach((x, j) => { if (q.o[j].ok) x.className = 'ok'; }); if (!q.o[i].ok) b.className = 'no'; r(q.o[i].ok); }); }); if (!box.isConnected) return;
+    S.ck[c] = 1; if (ok) { yes++; S.c[c] = { s: 1, b: 2, d: day() + 1 + n % 5, x: 0 }; earn(3, 1); sfx.ok(); } else sfx.no(); save(); await wait(ok ? 450 : 1300); if (!box.isConnected) return; }
+  const left = lower().length; sfx.win(); view(`<div class="pad"><div class="center">${heroPic()}<h2>${list.length}글자 가운데 ${yes}글자를 알아요!</h2><p>${yes < list.length ? '모르는 글자는 모험에서 차례로 배워요.' : '모두 알고 있네요!'}<br>아는 글자도 잊지 않게 며칠 뒤에 다시 나와요.</p><div class="row"><button class="plain" id="a">마을로</button>${left ? `<button class="big" id="b">남은 ${left}글자 확인하기</button>` : ''}</div></div></div>`); on('#a', home); on('#b', check); }
 
 /* 문제 만들기. type: hun(한자 보고 훈음), char(훈음 보고 한자), read(낱말 읽기), mean(낱말 뜻) */
 function question(c, type, pool) { const h = HANJA[c], uniq = (f, not) => { const seen = new Set([not]), out = []; for (const x of mix(pool).concat(mix(upto(Math.max(3, GI[c]))))) { const v = f(x); if (!seen.has(v) && x !== c) { seen.add(v); out.push(x); if (out.length === 3) break; } } return out; };
@@ -94,7 +103,7 @@ function question(c, type, pool) { const h = HANJA[c], uniq = (f, not) => { cons
 
 const askHtml = q => `<p>${q.p}</p><div class="q">${q.q}</div><div class="opts">${q.o.map((o, i) => `<button data-i="${i}">${o.t}</button>`).join('')}</div>`;
 function choose(box, q) { box.innerHTML = askHtml(q); return new Promise(r => box.querySelectorAll('.opts button').forEach(b => b.onclick = async () => { const o = q.o[b.dataset.i]; box.querySelectorAll('.opts button').forEach((x, i) => { x.onclick = null; if (q.o[i].ok) x.className = 'ok'; }); if (!o.ok) b.className = 'no'; o.ok ? sfx.ok() : sfx.no(); await wait(o.ok ? 700 : 2000); r(o.ok); })); }
-function write(box, c) { box.innerHTML = `<p><span style="font-size:1.6em">${HANJA[c].hun}</span> 써 봐요<br>‘${HANJA[c].word}’에 들어가는 글자예요</p><div class="board" style="width:min(100%,56vh)"></div><p class="tip" role="status" style="min-height:30px"></p>`;
+function write(box, c) { box.innerHTML = `<p><span style="font-size:1.6em">${HANJA[c].hun}</span> 써 봐요<br>‘${HANJA[c].word}’에 들어가는 글자예요</p><div class="board free"></div><p class="tip" role="status" style="min-height:30px"></p>`;
   return new Promise(r => { const b = board = new Board(box.querySelector('.board'), c, { stroke: () => sfx.tick(), wrong: (w, i) => { sfx.no(); box.querySelector('.tip').textContent = WRONG[w](i); }, done: async m => { sfx.ok(); await wait(700); r(m < 3); } }); b.start('solo'); }); }
 
 const missList = l => l.length ? `<p>한 번 더 볼 글자</p><div class="miss">${l.map(c => `<div>${Art.glyph(c)}${HANJA[c].hun}</div>`).join('')}</div>` : '';
@@ -104,11 +113,11 @@ async function review(list, title = '오늘의 복습') { if (!await need(ALL.fi
   for (const c of list) { $('#n').textContent = `${++i} / ${list.length}`; const ok = i % 2 ? await write(box, c) : await choose(box, question(c, mix(['hun', 'char', 'read'])[0], ALL.filter(known))); if (!box.isConnected) return; if (board) { board.stop(); board = null; } if (!ok) miss.push(c); mark(c, ok); }
   earn(10, 10);   sfx.win(); view(`<div class="pad"><div class="center">${heroPic()}<h2>복습 끝!</h2><p>${list.length}글자 가운데 ${list.length - miss.length}글자를 바로 기억했어요.</p>${missList(miss)}<button class="big" id="b">마을로</button></div></div>`); on('#b', home); }
 
-function examIntro() { Sound.music(null); const g = GRADES.find(x => x.id === S.grade), pass = Math.ceil(g.q * .7); view(`<div class="pad"><div class="center">${heroPic()}<h2>${g.id} 모의시험</h2><p>${g.q}문항, 40분이에요. ${pass}문항을 맞히면 합격!</p><p style="color:var(--soft);max-width:520px">문항 수, 시간, 합격선은 대한검정회 ${g.id}과 같아요. 문제는 이 게임에서 만든 것이라 실제 시험과 달라요.</p>${S.exam[g.id] ? `<p>가장 잘한 점수 ${S.exam[g.id]}점</p>` : ''}<div class="row"><button class="plain" id="a">마을로</button><button class="big" id="b">시작</button></div></div></div>`); on('#a', home); on('#b', exam); }
+function examIntro() { Sound.music(null); const g = GRADES.find(x => x.id === S.grade), pass = Math.ceil(g.q * .7); view(`<div class="pad"><div class="center">${heroPic()}<h2>${g.id} 모의시험</h2><p>${g.q}문항, 40분이에요. ${pass}문항을 맞히면 합격!</p><p style="color:var(--soft);max-width:520px">문항 수, 시간, 합격선은 대한검정회 ${g.id}과 같아요. 문제는 이 게임에서 만든 것이라 실제 시험과 달라요.</p>${S.exam[g.id] ? `<p>가장 잘한 점수 ${S.exam[g.id]}점</p>` : ''}<div class="row"><button class="plain" id="a">마을로</button><button class="big" id="b">시작</button></div>${lower().length ? `<p>앞 급수 글자 가운데 아직 확인하지 않은 글자가 ${lower().length}개 있어요.</p><button class="plain" id="ck">앞 급수 글자 확인하기</button>` : ''}</div></div>`); on('#a', home); on('#b', exam); on('#ck', check); }
 async function exam() { const g = GRADES.find(x => x.id === S.grade), gi = GRADES.indexOf(g), all = upto(gi), N = g.q, pass = Math.ceil(N * .7); if (!await need(all)) return; const cs = mix(all.concat(all.length < N ? all : [])).slice(0, N), T = ['hun', 'char', 'read', 'mean', 'hun'], Q = cs.map((c, i) => question(c, T[i % 5], all)), A = Array(N).fill(-1); let i = 0; const end = Date.now() + 40 * 6e4;
   view(`<div class="pad"><div class="play"><div class="bar"><button class="plain" id="back">그만하기</button><h2 id="n"></h2><div class="sp"></div><span id="t"></span></div><div class="quiz solo"><div><div class="ask"></div><div class="row"><button class="plain" id="p">이전</button><button class="big" id="x">다음</button></div></div></div></div></div>`);
   const box = $('.ask');
-  const finish = () => { clearInterval(tm); const bad = []; let ok = 0, bonus = ''; Q.forEach((q, j) => { const r = !!q.o[A[j]]?.ok; r ? ok++ : bad.push(q.c); if (known(q.c)) mark(q.c, r); }); const pt = Math.round(ok / N * 100); if (ok >= pass && !(S.exam[g.id] >= 70)) { earn(150, 150); bonus = '<p>첫 합격 선물 150포인트!</p>'; } S.exam[g.id] = Math.max(S.exam[g.id] || 0, pt); save(); if (ok >= pass) sfx.win();
+  const finish = () => { clearInterval(tm); const bad = []; let ok = 0, bonus = ''; Q.forEach((q, j) => { const r = !!q.o[A[j]]?.ok; r ? ok++ : bad.push(q.c); if (A[j] < 0) return; if (known(q.c)) mark(q.c, r); else if (!r) (S.no = S.no || {})[q.c] = 1; }); const pt = Math.round(ok / N * 100); if (ok >= pass && !(S.exam[g.id] >= 70)) { earn(150, 150); bonus = '<p>첫 합격 선물 150포인트!</p>'; } S.exam[g.id] = Math.max(S.exam[g.id] || 0, pt); save(); if (ok >= pass) sfx.win();
     view(`<div class="pad"><div class="center">${heroPic(ok >= pass ? 'smile' : 'sad')}<h2>${pt}점, ${ok >= pass ? '합격이에요!' : '조금만 더!'}</h2><p>${N}문항 가운데 ${ok}문항을 맞혔어요.</p>${bonus}${missList([...new Set(bad)])}<button class="big" id="b">마을로</button></div></div>`); on('#b', home); };
   const clock = () => { if (!box.isConnected) return clearInterval(tm); const s = Math.max(0, Math.round((end - Date.now()) / 1000)); $('#t').textContent = `남은 시간 ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; if (!s) finish(); }; const tm = setInterval(clock, 1000);
   const show = () => { $('#n').textContent = `${i + 1}번`; box.innerHTML = askHtml(Q[i]); const bs = box.querySelectorAll('.opts button'); const paint = () => bs.forEach((b, j) => { b.style.background = j === A[i] ? 'var(--gold)' : ''; b.setAttribute('aria-pressed', j === A[i]); }); paint(); bs.forEach((b, j) => b.onclick = () => { A[i] = j; paint(); sfx.tick(); }); $('#p').disabled = !i; $('#x').textContent = i === N - 1 ? '답안 내기' : '다음'; };
