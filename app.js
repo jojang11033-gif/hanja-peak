@@ -72,14 +72,16 @@ async function learn(k, c) { if (!await need(STAGES[k].chars)) return; const cs 
   const b = board = new Board($('.board'), c, {
     stroke: () => sfx.tick(), wrong: (r, i) => { sfx.no(); tip(WRONG[r](i), 'bad'); },
     done: async (miss, m) => { if (m === 'watch') { await wait(500); if (board === b && b.mode === 'watch') go('trace'); return; }
-      sfx.ok(); if (m === 'trace') { tip('잘 따라 썼어요!', 'good'); await wait(900); if (board === b) go('solo'); return; }
-      ended = true; const hints = b.hints || 0, s = miss + hints * 2 === 0 ? 3 : miss + hints * 2 <= 3 ? 2 : 1; const first = !known(c); mark(c, s > 1 || first, s); today().write++; const pt = first ? 10 : 2; earn(first ? 20 : 5, pt); sfx.win(); speak(h.hun);
-      tip(['', '다 썼어요! 한 번 더 쓰면 별이 늘어요.', '참 잘했어요! 별 두 개!', '완벽해요! 별 세 개!'][s], 'good'); $('.tip').insertAdjacentHTML('beforeend', `<div class="got">${starRow(s)}<span>${Art.coin} +${pt}</span></div>`);
-      $('#hint').textContent = '다시 쓰기'; $('#next').hidden = false; $('#next').textContent = cs.every(known) ? '들판으로' : '다음 글자'; } });
+      sfx.ok(); if (m === 'trace') { tip('잘 따라 썼어요!', 'good'); await wait(900); if (board === b) known(c) ? go('solo') : finish(1); return; }
+      const hints = b.hints || 0; finish(miss + hints * 2 === 0 ? 3 : miss + hints * 2 <= 3 ? 2 : 1); } });
+  const finish = s => { ended = true; const first = !known(c); mark(c, s > 1 || first, s); if (first) streak++; today().write++; const pt = first ? 10 : 2; earn(first ? 20 : 5, pt); sfx.win(); speak(h.hun);
+      tip(['', first ? '새 한자를 배웠어요! 혼자 써 보면 별이 늘어요.' : '다 썼어요! 한 번 더 쓰면 별이 늘어요.', '참 잘했어요! 별 두 개!', '완벽해요! 별 세 개!'][s], 'good'); $('.tip').insertAdjacentHTML('beforeend', `<div class="got">${starRow(s)}<span>${Art.coin} +${pt}</span></div>`);
+      $('#hint').textContent = first ? '혼자 써 보기' : '다시 쓰기'; $('#next').hidden = false; $('#next').textContent = streak >= 2 ? '깜짝 놀이!' : cs.every(known) ? '들판으로' : '다음 글자'; };
   on('#back', () => stage(k)); on('#say', () => speak(`${h.hun}. ${h.word}`));
   on('#hint', () => { if (ended) { ended = false; $('#next').hidden = true; b.hints = 0; return go('solo'); } if (b.mode === 'watch') return go('trace'); if (b.mode === 'solo') b.hints = (b.hints || 0) + 1; b.hint(); });
-  on('#next', () => { const nx = cs.slice(at + 1).concat(cs).find(x => !known(x)); nx ? learn(k, nx) : stage(k); });
-  speak(h.hun); go('watch'); }
+  on('#next', () => { if (streak >= 2) return surprise(k); const nx = cs.slice(at + 1).concat(cs).find(x => !known(x)); nx ? learn(k, nx) : stage(k); });
+  app.querySelectorAll('.steps span').forEach((e, i) => e.onclick = () => { if (!known(c) && i === 2) return; ended = false; $('#next').hidden = true; b.hints = 0; go(['watch', 'trace', 'solo'][i]); });
+  speak(h.hun); go(known(c) ? 'solo' : 'watch'); }
 
 /* 문제 만들기. type: hun(한자 보고 훈음), char(훈음 보고 한자), read(낱말 읽기), mean(낱말 뜻) */
 function question(c, type, pool) { const h = HANJA[c], uniq = (f, not) => { const seen = new Set([not]), out = []; for (const x of mix(pool).concat(mix(upto(Math.max(3, GI[c]))))) { const v = f(x); if (!seen.has(v) && x !== c) { seen.add(v); out.push(x); if (out.length === 3) break; } } return out; };
